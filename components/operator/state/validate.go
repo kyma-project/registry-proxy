@@ -3,7 +3,6 @@ package state
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"time"
 
 	"github.com/kyma-project/registry-proxy/components/operator/api/v1alpha1"
@@ -13,16 +12,25 @@ import (
 )
 
 func sFnValidateConnectivityProxyCRD(_ context.Context, m *fsm.StateMachine) (fsm.StateFn, *ctrl.Result, error) {
-	if m.State.RegistryProxy.Spec.Proxy.URL != "" {
-		_, err := url.Parse(m.State.RegistryProxy.Spec.Proxy.URL)
-		if err != nil {
-			m.State.RegistryProxy.UpdateCondition(
-				v1alpha1.ConditionPrerequisitesSatisfied,
-				metav1.ConditionFalse,
-				v1alpha1.ConditionReasonProxyURLInavlid,
-				fmt.Sprintf("Invalid Proxy URL: %s", err.Error()))
-			return stop()
-		}
+	proxy := m.State.RegistryProxy.Spec.Proxy
+	if err := v1alpha1.ValidateProxyURL(proxy.URL); err != nil {
+		m.State.RegistryProxy.UpdateCondition(
+			v1alpha1.ConditionPrerequisitesSatisfied,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonProxyURLInavlid,
+			fmt.Sprintf("Invalid proxy configuration: %s", err.Error()))
+		return stop()
+	}
+	if err := v1alpha1.ValidateProxyLocationID(proxy.LocationID); err != nil {
+		m.State.RegistryProxy.UpdateCondition(
+			v1alpha1.ConditionPrerequisitesSatisfied,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonProxyURLInavlid,
+			fmt.Sprintf("Invalid proxy configuration: %s", err.Error()))
+		return stop()
+	}
+
+	if proxy.URL != "" {
 		// skip Connectivity Proxy check, user has set proxy URL manually
 		m.State.RegistryProxy.UpdateCondition(
 			v1alpha1.ConditionPrerequisitesSatisfied,

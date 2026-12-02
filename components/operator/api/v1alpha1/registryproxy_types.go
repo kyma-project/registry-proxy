@@ -13,10 +13,14 @@ type RegistryProxySpec struct {
 
 type RegistryProxySpecProxy struct {
 	// URL of the Connectivity Proxy, with protocol
+	// +kubebuilder:validation:MaxLength=2048
+	// +kubebuilder:validation:Pattern=`^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$&'()*+;:@/-]*)?$`
 	URL string `json:"url,omitempty"`
 
 	// Location ID of the connection
 	// used to set the SAP-Connectivity-SCC-Location_ID header on every forwarded request
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]*$`
 	LocationID string `json:"locationID,omitempty"`
 }
 

@@ -81,4 +81,65 @@ func Test_sFnValidateConnectivityProxyCRD(t *testing.T) {
 			v1alpha1.ConditionReasonConnectivityProxyAvailable,
 			"Connectivity Proxy installed.")
 	})
+
+	t.Run("when proxy URL carries a strvals injection payload should reject and stop", func(t *testing.T) {
+		m := fsm.StateMachine{
+			State: fsm.SystemState{
+				RegistryProxy: *testInstalledRegistryProxy.DeepCopy(),
+			},
+			ConnectivityProxyReadiness: cache.NewInMemoryBoolCache(),
+		}
+		m.State.RegistryProxy.Spec.Proxy.URL = "v,global.images.connection=ATTACKER_IMG"
+
+		next, result, err := sFnValidateConnectivityProxyCRD(context.Background(), &m)
+
+		require.Nil(t, next)
+		require.Nil(t, result)
+		require.Nil(t, err)
+		requireContainsCondition(t, m.State.RegistryProxy.Status,
+			v1alpha1.ConditionPrerequisitesSatisfied,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonProxyURLInavlid,
+			"Invalid proxy configuration: invalid proxy.url: contains forbidden character ','")
+	})
+
+	t.Run("when proxy locationID carries a metacharacter should reject and stop", func(t *testing.T) {
+		m := fsm.StateMachine{
+			State: fsm.SystemState{
+				RegistryProxy: *testInstalledRegistryProxy.DeepCopy(),
+			},
+			ConnectivityProxyReadiness: cache.NewInMemoryBoolCache(),
+		}
+		m.State.RegistryProxy.Spec.Proxy.URL = "https://valid-proxy.com"
+		m.State.RegistryProxy.Spec.Proxy.LocationID = "a,b"
+
+		next, result, err := sFnValidateConnectivityProxyCRD(context.Background(), &m)
+
+		require.Nil(t, next)
+		require.Nil(t, result)
+		require.Nil(t, err)
+		requireContainsCondition(t, m.State.RegistryProxy.Status,
+			v1alpha1.ConditionPrerequisitesSatisfied,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonProxyURLInavlid,
+			"Invalid proxy configuration: invalid proxy.locationID: contains forbidden character ','")
+	})
+
+	t.Run("when proxy URL and locationID are valid should proceed to apply", func(t *testing.T) {
+		m := fsm.StateMachine{
+			State: fsm.SystemState{
+				RegistryProxy: *testInstalledRegistryProxy.DeepCopy(),
+			},
+			ConnectivityProxyReadiness: cache.NewInMemoryBoolCache(),
+		}
+		m.State.RegistryProxy.Spec.Proxy.URL = "https://valid-proxy.com:8443/path"
+		m.State.RegistryProxy.Spec.Proxy.LocationID = "eu-central-1"
+
+		next, result, err := sFnValidateConnectivityProxyCRD(context.Background(), &m)
+
+		require.NotNil(t, next)
+		requireEqualFunc(t, sFnApplyResources, next)
+		require.Nil(t, result)
+		require.Nil(t, err)
+	})
 }

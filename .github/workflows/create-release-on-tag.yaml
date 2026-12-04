@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.ref_name }} # checkout to latest branch changes ( by default this action checkouts to the SHA that triggers action )
 
-      - uses: kyma-project/manager-toolkit/.github/actions/setup-go@main
+      - uses: kyma-project/manager-toolkit/.github/actions/setup-go@1c69347b5f79a2118aadb08b296c4b3c99b5a700 # main
 
       - name: Create changelog
         env:
@@ -94,7 +94,7 @@ jobs:
   upload-release-report:
     needs: [run-integration-test]
     if: ${{ needs.run-integration-test.result == 'success' }}
-    uses: kyma-project/compliancy/.github/workflows/notify-release-report.yml@main
+    uses: kyma-project/compliancy/.github/workflows/notify-release-report.yml@9004358f37681a4fd7f5bf629fa1a1897ac28bda # main
     with:
       release_version: ${{ github.ref_name }}
     secrets: inherit

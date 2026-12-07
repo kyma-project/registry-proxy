@@ -48,7 +48,7 @@ jobs:
 
   build-registry-proxy-operator:
     needs: compute-tags
-    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@94b1142003ce35e2cefc0ba4abaac6c1ded03f9b # main
+    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@main # must track main; image-builder requires @main and breaks (GCP OIDC/secret 403) when pinned to a SHA
     with:
       name: registry-proxy-operator
       dockerfile: components/operator/Dockerfile
@@ -61,7 +61,7 @@ jobs:
 
   build-registry-proxy-controller:
     needs: compute-tags
-    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@94b1142003ce35e2cefc0ba4abaac6c1ded03f9b # main
+    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@main # must track main; image-builder requires @main and breaks (GCP OIDC/secret 403) when pinned to a SHA
     with:
       name: registry-proxy-controller
       dockerfile: components/registry-proxy/Dockerfile
@@ -70,7 +70,7 @@ jobs:
 
   build-registry-proxy-connection:
     needs: compute-tags
-    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@94b1142003ce35e2cefc0ba4abaac6c1ded03f9b # main
+    uses: kyma-project/test-infra/.github/workflows/image-builder.yml@main # must track main; image-builder requires @main and breaks (GCP OIDC/secret 403) when pinned to a SHA
     with:
       name: registry-proxy-connection
       dockerfile: components/connection/Dockerfile

@@ -25,7 +25,7 @@ func sFnValidateConnectivityProxyCRD(_ context.Context, m *fsm.StateMachine) (fs
 		m.State.RegistryProxy.UpdateCondition(
 			v1alpha1.ConditionPrerequisitesSatisfied,
 			metav1.ConditionFalse,
-			v1alpha1.ConditionReasonProxyURLInavlid,
+			v1alpha1.ConditionReasonProxyConfigInvalid,
 			fmt.Sprintf("Invalid proxy configuration: %s", err.Error()))
 		return stop()
 	}

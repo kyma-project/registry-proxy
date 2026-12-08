@@ -25,7 +25,7 @@ import (
 //
 // Keep this value character-for-character in sync with the
 // +kubebuilder:validation:Pattern marker on RegistryProxySpecProxy.URL.
-const ProxyURLPattern = `^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$&'()*+;:@/-]*)?$`
+const ProxyURLPattern = `^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$'()*+;:@/-]*)?$`
 
 // ProxyURLMaxLength and ProxyLocationIDMaxLength bound the field lengths. They
 // mirror the CRD MaxLength markers so the runtime validators enforce the same

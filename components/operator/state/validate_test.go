@@ -121,7 +121,7 @@ func Test_sFnValidateConnectivityProxyCRD(t *testing.T) {
 		requireContainsCondition(t, m.State.RegistryProxy.Status,
 			v1alpha1.ConditionPrerequisitesSatisfied,
 			metav1.ConditionFalse,
-			v1alpha1.ConditionReasonProxyURLInavlid,
+			v1alpha1.ConditionReasonProxyConfigInvalid,
 			"Invalid proxy configuration: invalid proxy.locationID: contains forbidden character ','")
 	})
 

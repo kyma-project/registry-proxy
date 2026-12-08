@@ -23,6 +23,7 @@ func TestValidateProxyURL(t *testing.T) {
 		{"carriage return", "https://host\r\nX: 1", true},
 		{"query string rejected (= is banned)", "https://proxy.example.com/path?region=eu", true},
 		{"question mark alone rejected (pattern no longer admits ?)", "https://proxy.example.com/path?x", true},
+		{"ampersand in path rejected (query support not admitted)", "https://host/a&b", true},
 		{"over max length", "https://" + strings.Repeat("a", ProxyURLMaxLength) + ".com", true},
 	}
 	for _, c := range cases {

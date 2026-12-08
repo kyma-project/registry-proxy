@@ -68,7 +68,7 @@ spec:
                   url:
                     description: URL of the Connectivity Proxy, with protocol
                     maxLength: 2048
-                    pattern: ^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$&'()*+;:@/-]*)?$
+                    pattern: ^https?://[A-Za-z0-9._~%-]+(:[0-9]+)?(/[A-Za-z0-9._~%!$'()*+;:@/-]*)?$
                     type: string
                 type: object
             type: object

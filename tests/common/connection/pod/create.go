@@ -20,7 +20,7 @@ func Create(utils *utils.TestUtils) error {
 	}
 
 	// docker-registry module credentials point to the docker-registry service, we have to convert that to our connection nodePort
-	dockerCreds, err := dockerregistry.GetDockerCredentials(utils.Ctx, utils.Client, utils.Namespace)
+	dockerCreds, err := dockerregistry.GetDockerCredentials(utils.Ctx, utils.Client, dockerregistry.Namespace)
 	if err != nil {
 		return err
 	}

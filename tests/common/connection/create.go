@@ -19,7 +19,7 @@ func Create(utils *utils.TestUtils) error {
 	connectionObj := fixConnection(utils)
 
 	if utils.AuthToken {
-		dockerCreds, err := dockerregistry.GetDockerCredentials(utils.Ctx, utils.Client, utils.Namespace)
+		dockerCreds, err := dockerregistry.GetDockerCredentials(utils.Ctx, utils.Client, dockerregistry.Namespace)
 		if err != nil {
 			return err
 		}

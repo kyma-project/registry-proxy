@@ -3,6 +3,7 @@ package v1alpha1
 import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // RegistryProxySpec defines the desired state of RegistryProxy.
@@ -120,7 +121,11 @@ type RegistryProxyList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&RegistryProxy{}, &RegistryProxyList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &RegistryProxy{}, &RegistryProxyList{})
+		metav1.AddToGroupVersion(s, GroupVersion)
+		return nil
+	})
 }
 
 // TODO: check if we can use some kind of generic here, alongisde with Conenction CRD

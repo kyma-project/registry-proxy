@@ -2,6 +2,7 @@ package connectivityproxy
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // +kubebuilder:object:root=true
@@ -43,5 +44,9 @@ type ConnectivityProxyList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&ConnectivityProxy{}, &ConnectivityProxyList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &ConnectivityProxy{}, &ConnectivityProxyList{})
+		metav1.AddToGroupVersion(s, GroupVersion)
+		return nil
+	})
 }

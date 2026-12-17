@@ -2,13 +2,16 @@ package state
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"time"
 
+	"github.com/kyma-project/registry-proxy/components/registry-proxy/api/v1alpha1"
 	"github.com/kyma-project/registry-proxy/components/registry-proxy/fsm"
 	"github.com/kyma-project/registry-proxy/components/registry-proxy/resources"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -25,6 +28,21 @@ func sFnHandleService(ctx context.Context, m *fsm.StateMachine) (fsm.StateFn, *c
 		m.State.Connection.Status.NodePort = 0
 
 		return createService(ctx, m)
+	}
+
+	// Refuse to adopt a pre-existing same-name Service that this Connection does
+	// not control (CWE-862). Overwriting it would flip an unrelated Service to
+	// NodePort and repoint its selector and ports.
+	if !isControlledByConnection(service, &m.State.Connection) {
+		err := fmt.Errorf("service %s/%s already exists and is not owned by this Connection",
+			service.GetNamespace(), service.GetName())
+		m.Log.Error(err, "refusing to adopt unowned Service")
+		m.State.Connection.UpdateCondition(
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonError,
+			err.Error())
+		return stopWithEventualError(err)
 	}
 
 	m.State.Service = service
@@ -146,7 +164,7 @@ func serviceChanged(got, wanted *corev1.Service) bool {
 }
 
 func updateService(ctx context.Context, m *fsm.StateMachine) (bool, error) {
-	m.Log.Info("Updating Service %s/%s", m.State.Service.GetNamespace(), m.State.Service.GetName())
+	m.Log.Infof("Updating Service %s/%s", m.State.Service.GetNamespace(), m.State.Service.GetName())
 	if err := m.Client.Update(ctx, m.State.Service); err != nil {
 		m.Log.Error(err, "Failed to update Service", "Service.Namespace", m.State.Service.GetNamespace(), "Service.Name", m.State.Service.GetName())
 		return false, err

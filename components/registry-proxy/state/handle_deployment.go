@@ -32,6 +32,21 @@ func sFnHandleDeployment(ctx context.Context, m *fsm.StateMachine) (fsm.StateFn,
 		return createDeployment(ctx, m)
 	}
 
+	// Refuse to adopt a pre-existing same-name Deployment that this Connection
+	// does not control (CWE-862). Overwriting it would hijack an unrelated
+	// workload's pod template, selector, and replicas.
+	if !isControlledByConnection(deployment, &m.State.Connection) {
+		err := fmt.Errorf("deployment %s/%s already exists and is not owned by this Connection",
+			deployment.GetNamespace(), deployment.GetName())
+		m.Log.Error(err, "refusing to adopt unowned Deployment")
+		m.State.Connection.UpdateCondition(
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonDeploymentFailed,
+			err.Error())
+		return stopWithEventualError(err)
+	}
+
 	m.State.Deployment = deployment
 	// #2 Does it match CR
 	requeueNeeded, err := updateDeploymentIfNeeded(ctx, m)

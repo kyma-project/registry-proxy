@@ -104,9 +104,9 @@ func New(reverseProxyURL, connectivityProxyURL, targetHost, locationID, authPort
 		proxy.ModifyResponse = getModifyResponseFunc(authPort)
 	}
 
-	httpServer := &http.Server{
-		Addr:    reverseProxyURL,
-		Handler: http.HandlerFunc(handler(proxy, targetHost, locationID, authorizationHeader, log)),
-	}
+	httpServer := server.NewHTTPServer(
+		reverseProxyURL,
+		http.HandlerFunc(handler(proxy, targetHost, locationID, authorizationHeader, log)),
+	)
 	return &server.Server{HTTPServer: httpServer, Log: log}, nil
 }

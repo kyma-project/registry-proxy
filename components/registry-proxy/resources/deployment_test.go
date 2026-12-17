@@ -31,6 +31,20 @@ func TestNewDeployment(t *testing.T) {
 		require.Equal(t, defaultResources(), regContainer.Resources)
 	})
 
+	t.Run("readiness probe tolerates transient upstream failures", func(t *testing.T) {
+		rp := minimalConnection()
+
+		d := NewDeployment(rp, rp.Spec.Proxy.URL, 0)
+
+		regContainer := container.Get(d.Spec.Template.Spec.Containers, RegistryContainerName)
+		require.NotNil(t, regContainer.ReadinessProbe)
+		// readyz does a live GET through the proxy to the upstream, so a single
+		// transient blip must not immediately eject the only pod (CWE-400).
+		require.Greater(t, regContainer.ReadinessProbe.FailureThreshold, int32(1),
+			"readiness probe must tolerate more than one failure")
+		require.Equal(t, int32(3), regContainer.ReadinessProbe.FailureThreshold)
+	})
+
 	t.Run("create deployment with Resources", func(t *testing.T) {
 		rp := minimalConnection()
 

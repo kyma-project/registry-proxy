@@ -173,7 +173,7 @@ func Test_sFnHandleDeployment(t *testing.T) {
 			"Deployment connection create failed: funny error message")
 	})
 	t.Run("when deployment exists on kubernetes but we do not need changes should keep it without changes and go to the next state", func(t *testing.T) {
-		connection := v1alpha1.Connection{
+		connection := connectionWithUID(v1alpha1.Connection{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "connection",
 				Namespace: "maslo",
@@ -186,9 +186,10 @@ func Test_sFnHandleDeployment(t *testing.T) {
 					Host: "dummy",
 				},
 			},
-		}
+		})
 		deployment := resources.NewDeployment(&connection, connection.Spec.Proxy.URL, 0)
 		scheme := minimalScheme(t)
+		seedOwnedBy(t, scheme, &connection, deployment)
 		createOrUpdateWasCalled := false
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(deployment).WithInterceptorFuncs(interceptor.Funcs{
 			Create: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
@@ -222,7 +223,7 @@ func Test_sFnHandleDeployment(t *testing.T) {
 		require.NotNil(t, m.State.Deployment)
 	})
 	t.Run("when deployment exists on kubernetes and we need changes should update it and go to the next state", func(t *testing.T) {
-		connection := v1alpha1.Connection{
+		connection := connectionWithUID(v1alpha1.Connection{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "connection",
 				Namespace: "maslo",
@@ -235,9 +236,10 @@ func Test_sFnHandleDeployment(t *testing.T) {
 					Host: "dummy",
 				},
 			},
-		}
+		})
 		deployment := resources.NewDeployment(&connection, connection.Spec.Proxy.URL, 0)
 		scheme := minimalScheme(t)
+		seedOwnedBy(t, scheme, &connection, deployment)
 		createWasCalled := false
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(deployment).WithInterceptorFuncs(interceptor.Funcs{
 			Create: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
@@ -281,7 +283,7 @@ func Test_sFnHandleDeployment(t *testing.T) {
 			corev1.EnvVar{Name: "TARGET_HOST", Value: "fresh"})
 	})
 	t.Run("when deployment exists on kubernetes and update fails should stop processing", func(t *testing.T) {
-		connection := v1alpha1.Connection{
+		connection := connectionWithUID(v1alpha1.Connection{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "connection",
 				Namespace: "maslo",
@@ -294,9 +296,10 @@ func Test_sFnHandleDeployment(t *testing.T) {
 					Host: "dummy",
 				},
 			},
-		}
+		})
 		deployment := resources.NewDeployment(&connection, connection.Spec.Proxy.URL, 0)
 		scheme := minimalScheme(t)
+		seedOwnedBy(t, scheme, &connection, deployment)
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(deployment).WithInterceptorFuncs(interceptor.Funcs{
 			Update: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
 				return errors.New("sad error message")
@@ -325,5 +328,56 @@ func Test_sFnHandleDeployment(t *testing.T) {
 			metav1.ConditionFalse,
 			v1alpha1.ConditionReasonDeploymentFailed,
 			"Deployment connection update failed: sad error message")
+	})
+	t.Run("when a same-name Deployment exists but is not owned by the Connection should refuse to adopt it", func(t *testing.T) {
+		connection := connectionWithUID(v1alpha1.Connection{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "connection",
+				Namespace: "maslo",
+			},
+			Spec: v1alpha1.ConnectionSpec{
+				Proxy:  v1alpha1.ConnectionSpecProxy{URL: "http://test-proxy-url"},
+				Target: v1alpha1.ConnectionSpecTarget{Host: "dummy"},
+			},
+		})
+		// A pre-existing Deployment with the same name/namespace but NO owner
+		// reference to this Connection (e.g. an unrelated app workload).
+		foreign := &appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "connection",
+				Namespace: "maslo",
+			},
+		}
+		scheme := minimalScheme(t)
+		updateWasCalled := false
+		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(foreign).WithInterceptorFuncs(interceptor.Funcs{
+			Update: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+				updateWasCalled = true
+				return nil
+			},
+		}).Build()
+
+		m := fsm.StateMachine{
+			State: fsm.SystemState{
+				Connection: connection,
+				ProxyURL:   connection.Spec.Proxy.URL,
+			},
+			Log:    zap.NewNop().Sugar(),
+			Client: fakeClient,
+			Scheme: scheme,
+		}
+
+		next, result, err := sFnHandleDeployment(context.Background(), &m)
+
+		require.Error(t, err)
+		require.ErrorContains(t, err, "not owned by this Connection")
+		require.Nil(t, result)
+		require.Nil(t, next)
+		require.False(t, updateWasCalled, "must not overwrite an unowned Deployment")
+		requireContainsCondition(t, m.State.Connection.Status,
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonDeploymentFailed,
+			"deployment maslo/connection already exists and is not owned by this Connection")
 	})
 }

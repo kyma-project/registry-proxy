@@ -151,7 +151,7 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 	})
 
 	t.Run("when PeerAuthentication exists on kubernetes and we need changes should update it requeue", func(t *testing.T) {
-		connection := v1alpha1.Connection{
+		connection := connectionWithUID(v1alpha1.Connection{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "connection",
 				Namespace: "maslo",
@@ -164,10 +164,11 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 					Host: "dummy",
 				},
 			},
-		}
+		})
 		pa := resources.NewPeerAuthentication(&connection)
 		pa.Spec.Mtls.Mode = apisecurityv1.PeerAuthentication_MutualTLS_STRICT
 		scheme := minimalScheme(t)
+		seedOwnedBy(t, scheme, &connection, pa)
 		createWasCalled := false
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pa).WithInterceptorFuncs(interceptor.Funcs{
 			Create: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
@@ -199,7 +200,7 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 		require.Equal(t, updatedPA.Spec.Mtls.Mode, apisecurityv1.PeerAuthentication_MutualTLS_PERMISSIVE)
 	})
 	t.Run("when PeerAuthentication exists on kubernetes and update fails should stop processing", func(t *testing.T) {
-		connection := v1alpha1.Connection{
+		connection := connectionWithUID(v1alpha1.Connection{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "connection",
 				Namespace: "maslo",
@@ -212,10 +213,11 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 					Host: "dummy",
 				},
 			},
-		}
+		})
 		pa := resources.NewPeerAuthentication(&connection)
 		pa.Spec.Mtls.Mode = apisecurityv1.PeerAuthentication_MutualTLS_STRICT
 		scheme := minimalScheme(t)
+		seedOwnedBy(t, scheme, &connection, pa)
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pa).WithInterceptorFuncs(interceptor.Funcs{
 			Update: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
 				return errors.New("sad error message")
@@ -235,5 +237,56 @@ func Test_sFnHandlePeerAuthentication(t *testing.T) {
 		require.ErrorContains(t, err, "sad error message")
 		require.Nil(t, result)
 		require.Nil(t, next)
+	})
+	t.Run("when a same-name PeerAuthentication exists but is not owned by the Connection should refuse to adopt it", func(t *testing.T) {
+		connection := connectionWithUID(v1alpha1.Connection{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "connection",
+				Namespace: "maslo",
+			},
+			Spec: v1alpha1.ConnectionSpec{
+				Proxy:  v1alpha1.ConnectionSpecProxy{URL: "http://test-proxy-url"},
+				Target: v1alpha1.ConnectionSpecTarget{Host: "dummy"},
+			},
+		})
+		// A pre-existing same-name PeerAuthentication NOT owned by this
+		// Connection must not be overwritten.
+		foreign := &securityclientv1.PeerAuthentication{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "connection",
+				Namespace: "maslo",
+			},
+		}
+		scheme := minimalScheme(t)
+		updateWasCalled := false
+		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(foreign).WithInterceptorFuncs(interceptor.Funcs{
+			Update: func(ctx context.Context, client client.WithWatch, obj client.Object, opts ...client.UpdateOption) error {
+				updateWasCalled = true
+				return nil
+			},
+		}).Build()
+
+		m := fsm.StateMachine{
+			State: fsm.SystemState{
+				Connection: connection,
+			},
+			Log:    zap.NewNop().Sugar(),
+			Client: fakeClient,
+			Scheme: scheme,
+		}
+
+		next, result, err := sFnHandlePeerAuthentication(context.Background(), &m)
+
+		require.Error(t, err)
+		require.ErrorContains(t, err, "not owned by this Connection")
+		require.Nil(t, result)
+		require.Nil(t, next)
+		require.False(t, updateWasCalled, "must not overwrite an unowned PeerAuthentication")
+
+		requireContainsCondition(t, m.State.Connection.Status,
+			v1alpha1.ConditionConnectionDeployed,
+			metav1.ConditionFalse,
+			v1alpha1.ConditionReasonError,
+			"peerAuthentication maslo/connection already exists and is not owned by this Connection")
 	})
 }

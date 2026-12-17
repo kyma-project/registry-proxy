@@ -70,9 +70,6 @@ func newProbesMuxer(reverseProxyURL string, log *zap.SugaredLogger) *http.ServeM
 // New creates a new probes server
 func New(probesURL, reverseProxyURL string, log *zap.SugaredLogger) *server.Server {
 	muxer := newProbesMuxer(reverseProxyURL, log)
-	httpServer := http.Server{
-		Addr:    probesURL,
-		Handler: muxer,
-	}
-	return &server.Server{HTTPServer: &httpServer, Log: log}
+	httpServer := server.NewHTTPServer(probesURL, muxer)
+	return &server.Server{HTTPServer: httpServer, Log: log}
 }

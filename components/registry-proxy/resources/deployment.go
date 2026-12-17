@@ -149,9 +149,12 @@ func (d *deployment) container(name string, port, probePort int32, envs []corev1
 				},
 			},
 			InitialDelaySeconds: 0, // startup probe exists, so delaying anything here doesn't make sense
-			FailureThreshold:    1,
-			PeriodSeconds:       10,
-			TimeoutSeconds:      2,
+			// readyz performs a live GET through the proxy to the upstream, so a
+			// single transient upstream blip must not immediately eject the only
+			// pod and block all pulls. 3 x PeriodSeconds = ~30s of grace.
+			FailureThreshold: 3,
+			PeriodSeconds:    10,
+			TimeoutSeconds:   2,
 		},
 		LivenessProbe: &corev1.Probe{
 			ProbeHandler: corev1.ProbeHandler{

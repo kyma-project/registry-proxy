@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/kyma-project/registry-proxy/components/connection/internal/server"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -82,7 +83,13 @@ func TestReadyz(t *testing.T) {
 func TestNew(t *testing.T) {
 	t.Run("should return server with probes", func(t *testing.T) {
 		log := zap.NewNop().Sugar()
-		server := New(":1234", ":5678", log)
-		require.NotNil(t, server)
+		srv := New(":1234", ":5678", log)
+		require.NotNil(t, srv)
+	})
+	t.Run("should set slow-connection timeouts on the server", func(t *testing.T) {
+		log := zap.NewNop().Sugar()
+		srv := New(":1234", ":5678", log)
+		require.Equal(t, server.DefaultReadHeaderTimeout, srv.HTTPServer.ReadHeaderTimeout)
+		require.Equal(t, server.DefaultIdleTimeout, srv.HTTPServer.IdleTimeout)
 	})
 }

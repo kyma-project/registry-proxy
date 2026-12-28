@@ -10,7 +10,7 @@ require (
 	github.com/kyma-project/manager-toolkit/installation/chart v0.261209.143115-e4deab9
 	github.com/kyma-project/manager-toolkit/logging v0.261209.143115-e4deab9
 	github.com/onsi/ginkgo/v2 v2.38.0
-	github.com/onsi/gomega v1.46.0
+	github.com/onsi/gomega v1.47.4
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.28.0
 	gopkg.in/yaml.v3 v3.0.1
